@@ -1,99 +1,178 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TD1 - Exercices 1 et 2</title>
-    <!-- Import du style Leaflet -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TD1 - Exercices 1 et 2 (Leaflet ES Module)</title>
+    
+    <!-- CSS de Leaflet 2.0 -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@2.0.0-beta.5/dist/leaflet.css">
+    
+    <!-- Import Map pour résoudre l'import leaflet -->
+    <script type="importmap">
+        {
+            "imports": {
+                "leaflet": "https://cdn.jsdelivr.net/npm/leaflet@2.0.0-beta.5/dist/leaflet.js"
+            }
+        }
+    </script>
+
     <style>
-        body { font-family: Arial, sans-serif; margin: 0; padding: 10px; }
-        .data-container { display: flex; gap: 10px; margin-bottom: 10px; }
-        .box { border: 1px solid #ccc; padding: 10px; border-radius: 5px; flex: 1; background: #f9f9f9; font-size: 0.9em; }
-        #map { height: 65vh; border-radius: 5px; border: 1px solid #ccc; }
+        body { 
+            font-family: Arial, sans-serif; margin: 0; padding: 10px; 
+        }
+        .data-container { 
+            display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; 
+        }
+        .box { 
+            border: 1px solid #ccc; padding: 10px; border-radius: 5px; flex: 1; min-width: 250px; background: #f9f9f9; font-size: 0.9em; 
+        }
+        #map { 
+            height: 65vh; border-radius: 5px; border: 1px solid #ccc; 
+        }
     </style>
 </head>
 <body>
     <h2>TD 1 : Géolocalisation & Leaflet</h2>
     
-    <!-- Partie EXERCICE 1 : Affichage des données -->
+    <!-- Affichage HTML pour l'Exercice 1 -->
     <div class="data-container">
         <div class="box">
-            <h4>getCurrentPosition (Instantané)</h4>
+            <h4>Exo 1 : getCurrentPosition (Mesure unique)</h4>
             <div id="current-data">Recherche en cours....</div>
         </div>
         <div class="box">
-            <h4>watchPosition (Suivi) & Distance</h4>
+            <h4>Exo 1 : watchPosition (Suivi) & Distance (Exo 2)</h4>
             <div id="watch-data">Recherche en cours....</div>
             <hr>
             <div id="distance-info">Distance avec Marseille : calcul en cours....</div>
         </div>
     </div>
 
-
-
-    <!-- Partie EXERCICE 2 : Carte Leaflet -->
+    <!-- Conteneur de la carte pour l'Exercice 2 -->
     <div id="map"></div>
 
-    <script>
-        // INITIALISATION DE LA CARTE (Exo 2)
+    <script type="module">
+        import { LeafletMap, TileLayer, Marker, Circle, Polygon, Polyline, Popup } from 'leaflet';
+
+        // EXERCICE 2 (Partie 1)
         const niceCoords = [43.7102, 7.2620];
         const marseilleCoords = [43.2965, 5.3698];
-        const bermudaCoords = [[25.774, -80.190], [18.466, -66.118], [32.321, -64.757]];
+        const bermudaTriangleCoords = [
+            [25.774, -80.190], // coordonne de Miami
+            [18.466, -66.118], // celle de San Juan
+            [32.321, -64.757]  // et celle de Bermudes
+        ];
 
-        const map = L.map('map').setView(niceCoords, 5);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+        // Création de la carte centrée par défaut sur Nice
+        const map = new LeafletMap('map').setView(niceCoords, 6);
 
-        L.marker(niceCoords).addTo(map).bindPopup("Nice");
-        L.polygon(bermudaCoords, {color: 'red', fillColor: '#f03', fillOpacity: 0.5}).addTo(map).bindPopup("Triangle des Bermudes");
-        L.polyline([marseilleCoords, niceCoords], {color: 'blue'}).addTo(map).bindPopup("Trajet Marseille - Nice");
+        // Ajout du fond de carte OpenStreetMap
+        new TileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+        }).addTo(map);
 
-        let myMarker, myCircle;
+        // Marqueurs sur Nice et Marseille
+        new Marker(niceCoords).addTo(map).bindPopup("<b>Nice</b><br>Centre-ville");
 
-        // FONCTION DE FORMATAGE TEXTE (Exo 1) 
-        function formatPosition(pos) {
-            const c = pos.coords;
-            const date = new Date(pos.timestamp).toLocaleTimeString();
-            return `Lon: ${c.longitude.toFixed(5)} | Lat: ${c.latitude.toFixed(5)} <br>
-                    Alt: ${c.altitude ? c.altitude + 'm' : 'N/A'} | Précision: ${c.accuracy.toFixed(1)}m <br>
-                    Vitesse: ${c.speed ? c.speed + 'm/s' : 'N/A'} | Heure: ${date}`;
+        new Marker(marseilleCoords).addTo(map).bindPopup("<b>Marseille</b>");
+
+        // Triangle des Bermudes en rouge
+        new Polygon(bermudaTriangleCoords, {color: 'red',fillColor: '#f03',fillOpacity: 0.5}).addTo(map).bindPopup("Triangle des Bermudes");
+
+        // Segment entre Marseille et Nice
+        new Polyline([marseilleCoords, niceCoords], {
+            color: 'blue'
+        }).addTo(map).bindPopup("Segment Marseille - Nice");
+
+        // Popup dynamique de la carte
+        const clickPopup = new Popup();
+        map.on('click', (e) => {
+            clickPopup
+                .setLatLng(e.latlng)
+                .setContent("Coordonnées cliquées : " + e.latlng.toString())
+                .openOn(map);
+        });
+
+
+        // EXERCICE 2 (Partie 2)
+        let myMarker = null;
+        let myCircle = null;
+
+        function updateMapWithUserPosition(coords) {
+            const myCoords = [coords.latitude, coords.longitude];
+
+            // Suppression des anciens calques avant mise à jour
+            if (myMarker) 
+                map.removeLayer(myMarker);
+            if (myCircle) 
+                map.removeLayer(myCircle);
+
+            // Calcul de la distance entre notre position et Marseille (en km)
+            const distKm = (map.distance(myCoords, marseilleCoords) / 1000).toFixed(2);
+            document.getElementById("distance-info").innerHTML = `Distance avec Marseille : <strong>${distKm} km</strong>`;
+
+            // Marqueur sur notre position actuelle + PopUp avec distance
+            myMarker = new Marker(myCoords)
+                .addTo(map)
+                .bindPopup(`<b>Vous êtes ici !</b><br>Distance avec Marseille : ${distKm} km`)
+                .openPopup();
+
+            // Cercle représentant la précision estimée
+            myCircle = new Circle(myCoords, {
+                color: 'green',
+                fillColor: '#0f0',
+                fillOpacity: 0.2,
+                radius: coords.accuracy
+            }).addTo(map);
+
+            // Centrage de la carte sur notre position
+            map.setView(myCoords, 12);
         }
 
-        // GÉOLOCALISATION (Exo 1 & 2 combinés)
-        if (navigator.geolocation) {
-            // Méthode 1 : getCurrentPosition
+
+        // EXERCICE 1 : API Géolocalisation HTML5 avec les methodes getCurrentPosition et watchPosition
+
+        function formatPosition(pos) {
+            const c = pos.coords;
+            const date = new Date(pos.timestamp).toLocaleString();
+            return `
+                <strong>Lon :</strong> ${c.longitude.toFixed(5)} | <strong>Lat :</strong> ${c.latitude.toFixed(5)} <br>
+                <strong>Altitude :</strong> ${c.altitude !== null ? c.altitude.toFixed(1) + ' m' : 'Non disponible'} <br>
+                <strong>Précision :</strong> ${c.accuracy.toFixed(1)} m <br>
+                <strong>Vitesse :</strong> ${c.speed !== null ? c.speed.toFixed(1) + ' m/s' : 'Non disponible'} <br>
+                <strong>Date :</strong> ${date}
+            `;
+        }
+
+        if ('geolocation' in navigator) {
+            // Méthode 1 : getCurrentPosition(), une seule mesure
             navigator.geolocation.getCurrentPosition(
-                pos => { document.getElementById("current-data").innerHTML = formatPosition(pos); },
-                err => { document.getElementById("current-data").innerHTML = "Erreur : " + err.message; },
+                // Fonction rappel success qui prend un objet Position comme argument
+                (pos) => {document.getElementById("current-data").innerHTML = formatPosition(pos);},
+                // Fonction rappel error qui prend un objet PositionError comme argument
+                (err) => {document.getElementById("current-data").innerHTML = "Erreur : " + err.message;},
+
+                // Option de getCurrentPosition qui permet d'avoir une localisation la plus precise possible quitte a utiliser trop de ressource 
                 { enableHighAccuracy: true }
             );
 
-            // Méthode 2 : watchPosition
+            // Méthode 2 : watchPosition(), Suivi continu
             navigator.geolocation.watchPosition(
-                pos => { 
+                (pos) => {
+                    // Affichage des données textuelles (Exo 1)
                     document.getElementById("watch-data").innerHTML = formatPosition(pos);
                     
-                    const myCoords = [pos.coords.latitude, pos.coords.longitude];
-                    
-                    // Mise à jour de la carte (Marqueur et Cercle de précision)
-                    if(myMarker) { map.removeLayer(myMarker); }
-                    if(myCircle) { map.removeLayer(myCircle); }
-
-                    myMarker = L.marker(myCoords).addTo(map).bindPopup("Vous êtes ici !");
-                    myCircle = L.circle(myCoords, { radius: pos.coords.accuracy, color: 'green', fillOpacity: 0.2 }).addTo(map);
-                    
-                    map.setView(myCoords, 12); // Centrer sur la position
-
-                    // Distance avec Marseille
-                    const dist = (map.distance(myCoords, marseilleCoords) / 1000).toFixed(2);
-                    document.getElementById("distance-info").innerHTML = `Distance avec Marseille : <strong>${dist} km</strong>`;
+                    // Envoi des coordonnées à la carte Leaflet (Exo 2)
+                    updateMapWithUserPosition(pos.coords);
                 },
-                err => { document.getElementById("watch-data").innerHTML = "Erreur : " + err.message; },
+                (err) => {
+                    document.getElementById("watch-data").innerHTML = "Erreur : " + err.message;
+                },
                 { enableHighAccuracy: true }
             );
         } else {
-            alert("Géolocalisation non supportée.");
+            alert("La géolocalisation n'est pas supportée par votre navigateur.");
         }
     </script>
 </body>
