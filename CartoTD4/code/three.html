@@ -76,14 +76,14 @@ lieux.forEach(function (lieu) {
   if (lieu.type === 'casque') {
     const gltfLoader = new GLTFLoader();
     gltfLoader.load('https://threejs.org/examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf', function (gltf) {
-      gltf.scene.scale.set(3, 3, 3);
-      gltf.scene.position.set(pos.x, 3, pos.z);
+      gltf.scene.scale.set(1, 1, 1);
+      gltf.scene.position.set(pos.x, 1, pos.z);
       scene.add(gltf.scene);
       objetsTournants.push(gltf.scene);
     });
   } else {
     const cone = new THREE.Mesh(
-      new THREE.ConeGeometry(1.5, 4, 32),
+      new THREE.ConeGeometry(1, 2, 32),
       new THREE.MeshStandardMaterial({ color: 0xffaa00 })
     );
     cone.position.set(pos.x, 2, pos.z);
