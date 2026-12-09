@@ -57,6 +57,7 @@
 
             setupARBackground(scene);
             setupOrientationListener(); 
+            setupGeolocation(scene);
 
             return scene;
         };
@@ -91,6 +92,41 @@
                     infoDiv.textContent = `Cap: ${(compensatedAlpha % 360).toFixed(1)}°`;
                 }
             }, true);
+        };
+
+                const lieux = [
+            { nom: "Place Masséna", lat: 43.6961, lon: 7.2711, couleur: BABYLON.Color3.Magenta() },
+            { nom: "Aéroport de Nice", lat: 43.6584, lon: 7.2159, couleur: BABYLON.Color3.White() }
+        ];
+
+        const setupGeolocation = (scene) => {
+            navigator.geolocation.getCurrentPosition((position) => {
+                const maLat = position.coords.latitude;
+                const maLon = position.coords.longitude;
+                console.log("Ma position :", maLat, maLon);
+
+                const lieuTest = {
+                    nom: "Test 30m Nord-Est",
+                    lat: maLat + 0.0003,
+                    lon: maLon + 0.0003,
+                    couleur: BABYLON.Color3.Teal()
+                };
+
+                lieux.concat([lieuTest]).forEach((lieu) => {
+                    const dz = (lieu.lat - maLat) * 111320;
+                    const dx = (lieu.lon - maLon) * 111320 * Math.cos(maLat * Math.PI / 180);
+                    const dist = Math.sqrt(dx * dx + dz * dz);
+
+                    const sphere = BABYLON.MeshBuilder.CreateSphere(lieu.nom, { diameter: 2 }, scene);
+                    sphere.position = new BABYLON.Vector3(dx / dist * 20, 0, dz / dist * 20);
+                    sphere.material = new BABYLON.StandardMaterial("mat" + lieu.nom, scene);
+                    sphere.material.emissiveColor = lieu.couleur;
+
+                    console.log(lieu.nom, Math.round(dist) + " m");
+                });
+            }, (erreur) => {
+                console.log("Erreur de géolocalisation :", erreur.message);
+            });
         };
 
         const scene = createScene();
