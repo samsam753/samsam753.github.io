@@ -34,8 +34,8 @@ const video = document.getElementById('video');
 
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-camera.position.set(0, 0, 0);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
+camera.position.set(0, 1.6, 0);
 
 const renderer = new THREE.WebGLRenderer({ alpha: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -55,6 +55,56 @@ navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
     infoDiv.textContent = 'Erreur : caméra inaccessible (HTTPS obligatoire)';
   });
 
+const REF = { lat: 43.6156, lon: 7.0714 };
+
+function versMetres(lat, lon) {
+  const x = (lon - REF.lon) * 111320 * Math.cos(REF.lat * Math.PI / 180);
+  const z = -(lat - REF.lat) * 111320;
+  return { x: x, z: z };
+}
+
+const lieux = [
+  { nom: 'Polytech Sophia', lat: 43.6156, lon: 7.0714, type: 'casque' },
+  { nom: 'Basic-Fit', lat: 43.6153, lon: 7.0725, type: 'cone' }
+];
+
+lieux.forEach(function (lieu) {
+  const pos = versMetres(lieu.lat, lieu.lon);
+
+  if (lieu.type === 'casque') {
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load('https://threejs.org/examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf', function (gltf) {
+      gltf.scene.scale.set(10, 10, 10);
+      gltf.scene.position.set(pos.x, 8, pos.z);
+      scene.add(gltf.scene);
+      objetsTournants.push(gltf.scene);
+    });
+  } else {
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(5, 14, 32),
+      new THREE.MeshStandardMaterial({ color: 0xffaa00 })
+    );
+    cone.position.set(pos.x, 7, pos.z);
+    scene.add(cone);
+    objetsTournants.push(cone);
+  }
+});
+
+const objetsTournants = [];
+
+let cap = 0;
+let precision = null;
+
+function majInfo() {
+  let texte = 'Cap : ' + cap.toFixed(0) + '°';
+  if (precision !== null) {
+    texte += ' | GPS : ±' + precision.toFixed(0) + ' m';
+  } else {
+    texte += ' | GPS : en attente...';
+  }
+  infoDiv.textContent = texte;
+}
+
 let angleCible = 0;
 let angleLisse = 0;
 
@@ -63,62 +113,28 @@ window.addEventListener('deviceorientationabsolute', function (event) {
     const angleEcran = screen.orientation.angle || 0;
     const alpha = event.alpha - angleEcran;
     angleCible = alpha;
-    infoDiv.textContent = 'Cap : ' + ((360 - alpha) % 360).toFixed(1) + '°';
+    cap = (360 - alpha) % 360;
+    if (cap < 0) cap += 360;
+    majInfo();
   }
 }, true);
 
-const lieux = [
-  { nom: 'Place Masséna', lat: 43.6961, lon: 7.2711, type: 'casque' },
-  { nom: 'Aéroport de Nice', lat: 43.6584, lon: 7.2159, type: 'cone' }
-];
+const positionCible = new THREE.Vector3(0, 1.6, 0);
+let premierFix = true;
 
-function creerObjet(type) {
-  if (type === 'cone') {
-    return new THREE.Mesh(
-      new THREE.ConeGeometry(1, 2.5, 32),
-      new THREE.MeshStandardMaterial({ color: 0xffaa00 })
-    );
+navigator.geolocation.watchPosition(function (position) {
+  const pos = versMetres(position.coords.latitude, position.coords.longitude);
+  positionCible.set(pos.x, 1.6, pos.z);
+  precision = position.coords.accuracy;
+
+  if (premierFix) {
+    camera.position.copy(positionCible);
+    premierFix = false;
   }
-  return new THREE.Mesh(
-    new THREE.BoxGeometry(2, 2, 2),
-    new THREE.MeshStandardMaterial({ color: 0x00cccc })
-  );
-}
-
-const objetsTournants = [];
-
-function placerObjet(objet, dx, dz, dist) {
-  objet.position.set(dx / dist * 20, 0, -dz / dist * 20);
-  scene.add(objet);
-  objetsTournants.push(objet);
-}
-
-navigator.geolocation.getCurrentPosition(function (position) {
-  const maLat = position.coords.latitude;
-  const maLon = position.coords.longitude;
-  console.log('Ma position :', maLat, maLon);
-
-  const lieuTest = { nom: 'Test 30m Nord-Est', lat: maLat + 0.0003, lon: maLon + 0.0003, type: 'cube' };
-
-  lieux.concat([lieuTest]).forEach(function (lieu) {
-    const dz = (lieu.lat - maLat) * 111320;
-    const dx = (lieu.lon - maLon) * 111320 * Math.cos(maLat * Math.PI / 180);
-    const dist = Math.sqrt(dx * dx + dz * dz);
-    console.log(lieu.nom, Math.round(dist) + ' m');
-
-    if (lieu.type === 'casque') {
-      const gltfLoader = new GLTFLoader();
-      gltfLoader.load('https://threejs.org/examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf', function (gltf) {
-        gltf.scene.scale.set(2, 2, 2);
-        placerObjet(gltf.scene, dx, dz, dist);
-      });
-    } else {
-      placerObjet(creerObjet(lieu.type), dx, dz, dist);
-    }
-  });
+  majInfo();
 }, function (erreur) {
   console.log('Erreur de géolocalisation :', erreur.message);
-});
+}, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
 
 function animate() {
   let delta = angleCible - angleLisse;
@@ -127,6 +143,8 @@ function animate() {
   }
   angleLisse += delta * 0.05;
   camera.rotation.y = THREE.MathUtils.degToRad(angleLisse);
+
+  camera.position.lerp(positionCible, 0.05);
 
   objetsTournants.forEach(function (objet) {
     objet.rotation.y += 0.01;
