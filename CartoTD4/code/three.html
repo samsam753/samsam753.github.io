@@ -63,6 +63,8 @@ function versMetres(lat, lon) {
   return { x: x, z: z };
 }
 
+const objetsTournants = [];
+
 const lieux = [
   { nom: 'Polytech Sophia', lat: 43.6156, lon: 7.0714, type: 'casque' },
   { nom: 'Basic-Fit', lat: 43.6153, lon: 7.0725, type: 'cone' }
@@ -90,7 +92,7 @@ lieux.forEach(function (lieu) {
   }
 });
 
-const objetsTournants = [];
+
 
 let cap = 0;
 let precision = null;
